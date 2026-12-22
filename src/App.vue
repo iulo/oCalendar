@@ -167,7 +167,7 @@ onUnmounted(() => { clearInterval(clockTimer); document.removeEventListener('vis
           </div>
         </section>
       </div>
-      <footer class="text-center text-xs text-stone-400 pt-10 pb-4">今年到底了哦～</footer>
+      <footer class="text-center text-xs text-stone-400 pt-10 pb-4"><p class="m-0">今年到底了哦～</p><p class="mt-3 mb-0 text-sm leading-7 tracking-widest">海日生残夜，江春入旧年。</p><p class="mt-1 mb-0">—— 王湾《次北固山下》</p></footer>
     </main>
 
     <div v-if="selected" class="dialog-backdrop" @click.self="selected = null">
