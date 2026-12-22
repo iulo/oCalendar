@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { holidayYears } from './holidays'
 import { dateKey, getLunar, monthDays, type CalendarDay } from './calendar'
 
 type Theme = 'paper' | 'grid'
@@ -12,8 +13,9 @@ type Settings = {
   theme: Theme
 }
 
-const now = new Date()
-const currentYear = now.getFullYear()
+const clock = ref(new Date())
+const todayKey = computed(() => dateKey(clock.value))
+const currentYear = computed(() => clock.value.getFullYear())
 const stored = (() => {
   try { return JSON.parse(localStorage.getItem('ocalendar-settings') || '{}') as Partial<Settings> }
   catch { return {} }
@@ -28,7 +30,7 @@ const settings = ref<Settings>({
 })
 watch(settings, value => localStorage.setItem('ocalendar-settings', JSON.stringify(value)), { deep: true })
 
-const year = ref(currentYear)
+const year = ref(currentYear.value)
 const selected = ref<CalendarDay | null>(null)
 const settingsOpen = ref(false)
 const progressOpen = ref(false)
@@ -37,7 +39,7 @@ const weekdays = computed(() => settings.value.weekStart === 1
   ? ['一', '二', '三', '四', '五', '六', '日']
   : ['日', '一', '二', '三', '四', '五', '六'])
 const months = computed(() => monthNames.map((name, index) => ({
-  name, index, days: monthDays(year.value, index, settings.value.weekStart, settings.value.fixedRows)
+  name, index, days: monthDays(year.value, index, settings.value.weekStart, settings.value.fixedRows, todayKey.value)
 })))
 const selectedTitle = computed(() => selected.value?.date.toLocaleDateString('zh-CN', {
   year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
@@ -49,10 +51,10 @@ function changeYear(delta: number) {
 }
 
 async function scrollToToday(behavior: ScrollBehavior = 'smooth') {
-  year.value = currentYear
+  year.value = currentYear.value
   selected.value = null
   await nextTick()
-  document.getElementById(`day-${dateKey(now)}`)?.scrollIntoView({ behavior, block: 'center' })
+  document.getElementById(`day-${dateKey(clock.value)}`)?.scrollIntoView({ behavior, block: 'center' })
 }
 
 async function goToday() {
@@ -74,28 +76,40 @@ function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     selected.value = null
     settingsOpen.value = false
+    progressOpen.value = false
   }
 }
 
-const selectedLunar = computed(() => selected.value ? getLunar(selected.value.date).label : '')
-const todayLabel = computed(() => `${currentYear}年${now.getMonth() + 1}月${now.getDate()}日`)
-const todayLunarLabel = computed(() => {
-  const lunar = getLunar(now)
-  return lunar.label === lunar.month ? lunar.month : `${lunar.month}${lunar.label}`
+function fullLunar(date: Date) {
+  const lunar = getLunar(date)
+  return lunar.month + (lunar.label === lunar.month ? '初一' : lunar.label)
+}
+const selectedLunar = computed(() => selected.value ? fullLunar(selected.value.date) : '')
+const todayLabel = computed(() => clock.value.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }))
+const todayLunarLabel = computed(() => fullLunar(clock.value))
+const progressItems = computed(() => {
+  const now = clock.value
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate()
+  const week = new Date(y, m, d - (now.getDay() - settings.value.weekStart + 7) % 7)
+  const weekEnd = new Date(week); weekEnd.setDate(week.getDate() + 7)
+  const percent = (start: Date, end: Date) => Math.min(100, Math.max(0, Math.floor((+now - +start) / (+end - +start) * 100)))
+  return [
+    { label: '年', value: percent(new Date(y, 0, 1), new Date(y + 1, 0, 1)) },
+    { label: '季度', value: percent(new Date(y, Math.floor(m / 3) * 3, 1), new Date(y, Math.floor(m / 3) * 3 + 3, 1)) },
+    { label: '月', value: percent(new Date(y, m, 1), new Date(y, m + 1, 1)) },
+    { label: '周', value: percent(week, weekEnd) },
+    { label: '日', value: percent(new Date(y, m, d), new Date(y, m, d + 1)) }
+  ]
 })
-const yearProgress = computed(() => {
-  const start = new Date(currentYear, 0, 1).getTime()
-  const end = new Date(currentYear + 1, 0, 1).getTime()
-  return Math.round((now.getTime() - start) / (end - start) * 100)
+const yearProgress = computed(() => progressItems.value[0].value)
+const refreshClock = () => { clock.value = new Date() }
+let clockTimer: ReturnType<typeof setInterval>
+onMounted(() => {
+  void scrollToToday('auto')
+  clockTimer = setInterval(refreshClock, 1000)
+  document.addEventListener('visibilitychange', refreshClock)
 })
-const progressItems = computed(() => [
-  { label: '年', value: yearProgress.value },
-  { label: '季度', value: Math.round((now.getMonth() % 3 * 30 + now.getDate()) / 91 * 100) },
-  { label: '月', value: Math.round(now.getDate() / new Date(currentYear, now.getMonth() + 1, 0).getDate() * 100) },
-  { label: '周', value: Math.round((now.getDay() || 7) / 7 * 100) },
-  { label: '日', value: Math.round((now.getHours() * 60 + now.getMinutes()) / 1440 * 100) }
-])
-onMounted(() => { void scrollToToday('auto') })
+onUnmounted(() => { clearInterval(clockTimer); document.removeEventListener('visibilitychange', refreshClock) })
 </script>
 
 <template>
@@ -120,6 +134,7 @@ onMounted(() => { void scrollToToday('auto') })
     </header>
 
     <main class="mx-auto max-w-1500px px-3 sm:px-7 lg:px-11 pt-3 sm:pt-5 pb-14">
+      <p v-if="!holidayYears.includes(year)" class="text-sm text-stone-500">{{ year }}年暂无休假及调休数据，仅显示节日和节气。</p>
       <div class="year-grid grid grid-cols-1 lg:grid-cols-2 gap-x-5 lg:gap-x-8 gap-y-5 sm:gap-y-7">
         <section v-for="month in months" :key="month.index" class="month-card surface rounded-2xl sm:rounded-3xl p-3 sm:px-5 sm:py-4 lg:px-6" :aria-label="`${year}年${month.index + 1}月`">
           <header class="month-header flex items-baseline justify-between px-2 sm:px-3 mb-3 sm:mb-4">
@@ -128,14 +143,14 @@ onMounted(() => { void scrollToToday('auto') })
           </header>
           <div class="calendar-grid" :class="{ 'with-weeks': settings.showWeekNumbers }">
             <span v-if="settings.showWeekNumbers" class="weekday week-label">周</span>
-            <span v-for="(weekday, index) in weekdays" :key="weekday" class="weekday" :class="{ 'weekend-label': index === 0 && settings.weekStart === 0 || index === 6 }">{{ weekday }}</span>
+            <span v-for="(weekday, index) in weekdays" :key="weekday" class="weekday" :class="{ 'weekend-label': weekday === '六' || weekday === '日' }">{{ weekday }}</span>
             <template v-for="(day, index) in month.days" :key="day.key">
               <span v-if="settings.showWeekNumbers && index % 7 === 0" class="week-number">{{ day.weekNumber }}</span>
               <button
                 class="day-cell"
                 :class="{ 'outside': !day.inMonth, 'is-today': day.isToday, 'is-selected': selected?.key === day.key, 'is-weekend': day.isWeekend, 'has-festival': day.festival, 'is-holiday': day.holidayType === 'holiday', 'is-workday': day.holidayType === 'workday', 'is-empty': !day.inMonth && !settings.showAdjacent }"
                 :id="day.inMonth ? `day-${day.key}` : undefined"
-                :aria-label="`${day.date.toLocaleDateString('zh-CN')} ${day.festival || day.solarTerm || day.lunar}${day.isToday ? ' 今天' : ''}`"
+                :aria-label="`${day.date.toLocaleDateString('zh-CN')} ${[day.festival, day.solarTerm].filter(Boolean).join(' · ') || day.lunar}${day.isToday ? ' 今天' : ''}`"
                 :aria-pressed="selected?.key === day.key"
                 :disabled="!day.inMonth && !settings.showAdjacent"
                 type="button"
@@ -144,7 +159,7 @@ onMounted(() => { void scrollToToday('auto') })
                 <span v-if="day.inMonth || settings.showAdjacent" class="day-content">
                   <span class="day-number">{{ day.day }}</span>
                   <span class="holiday-badge" v-if="day.holidayType">{{ day.holidayType === 'holiday' ? '休' : '班' }}</span>
-                  <span class="day-subtitle" :class="{ 'special': day.festival || day.solarTerm || day.holidayType }">{{ day.festival || day.solarTerm || day.lunar }}</span>
+                  <span class="day-subtitle" :class="{ 'special': day.festival || day.solarTerm || day.holidayType }">{{ [day.festival, day.solarTerm].filter(Boolean).join(' · ') || day.lunar }}</span>
                   <span v-if="day.isToday" class="today-dot" aria-hidden="true"></span>
                 </span>
               </button>
@@ -160,7 +175,7 @@ onMounted(() => { void scrollToToday('auto') })
         <button class="icon-button absolute right-4 top-4 h-9 w-9" type="button" aria-label="关闭日期详情" @click="selected = null">×</button>
         <p class="m-0 text-xs font-700 tracking-[.25em] text-orange-700">DATE / 日期</p>
         <p class="my-3 text-3xl font-700 text-stone-900">{{ selectedTitle }}</p>
-        <p class="m-0 text-stone-500">农历 {{ selectedLunar }}<span v-if="selected.festival || selected.solarTerm"> · {{ selected.festival || selected.solarTerm }}</span></p>
+        <p class="m-0 text-stone-500">农历 {{ selectedLunar }}<span v-if="selected.festival || selected.solarTerm"> · {{ [selected.festival, selected.solarTerm].filter(Boolean).join(' · ') }}</span></p>
       </section>
     </div>
 

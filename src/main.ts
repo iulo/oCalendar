@@ -4,6 +4,9 @@ import './style.css'
 import App from './App.vue'
 
 const debugTheme = new URLSearchParams(location.search).get('theme')
-if (debugTheme === 'dark' || debugTheme === 'light') document.documentElement.dataset.theme = debugTheme
+const media = matchMedia('(prefers-color-scheme: dark)')
+const updateTheme = () => { document.documentElement.dataset.theme = debugTheme === 'dark' || debugTheme === 'light' ? debugTheme : media.matches ? 'dark' : 'light' }
+updateTheme()
+media.addEventListener('change', updateTheme)
 
 createApp(App).mount('#app')

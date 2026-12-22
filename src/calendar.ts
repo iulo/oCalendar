@@ -53,7 +53,8 @@ function getSolarTerms(year: number): Map<string, string> {
   const result = new Map<string, string>()
   const table = Solar.fromYmd(year, 6, 1).getLunar().getJieQiTable()
   for (const name of solarTermNames) {
-    const date = table[name]?.toYmd()
+    // 中文“冬至”对应上一年，当年冬至使用 DONG_ZHI。
+    const date = table[name === '冬至' ? 'DONG_ZHI' : name]?.toYmd()
     if (date?.startsWith(`${year}-`)) result.set(date, name)
   }
   solarTermCache.set(year, result)
@@ -84,12 +85,11 @@ export function isoWeek(date: Date): number {
   return Math.ceil((((utc.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
 }
 
-export function monthDays(year: number, month: number, weekStart: number, fixedRows: boolean): CalendarDay[] {
+export function monthDays(year: number, month: number, weekStart: number, fixedRows: boolean, today = dateKey(new Date())): CalendarDay[] {
   const first = new Date(year, month, 1)
   const offset = (first.getDay() - weekStart + 7) % 7
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const count = fixedRows ? 42 : Math.ceil((offset + daysInMonth) / 7) * 7
-  const today = dateKey(new Date())
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(year, month, index - offset + 1)
     const key = dateKey(date)
