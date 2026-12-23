@@ -7,6 +7,18 @@
 }
 
 * { box-sizing: border-box; }
+.dialog-backdrop.release-backdrop { z-index: 70; }
+.release-items { padding-left: 20px; margin: 20px 0; font-size: 14px; line-height: 1.8; }
+.release-items li + li { margin-top: 8px; }
+.update-notice { position: fixed; z-index: 60; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 12px 16px; border-radius: 18px; font-size: 14px; box-shadow: 0 8px 32px #0002; }
+.update-notice button { flex-shrink: 0; }
+.month-year { color: var(--year-color); background: color-mix(in srgb, var(--year-color) 11%, transparent); border-radius: 999px; padding: 5px 10px; }
+html[data-theme="dark"] .month-year { color: var(--year-color-dark); background: color-mix(in srgb, var(--year-color-dark) 15%, transparent); }
+.month-card { scroll-margin-top: 80px; }
+.continuous-grid .month-card { overflow-anchor: none; }
+.year-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 28px 4px; color: var(--year-color); overflow-anchor: none; }
+html[data-theme="dark"] .year-divider { color: var(--year-color-dark); }
+.year-divider-line { flex: 1; min-width: 12px; height: 1px; background: currentColor; opacity: .22; }
 html { scroll-behavior: smooth; }
 body { margin: 0; }
 button, input { font: inherit; }
@@ -92,6 +104,17 @@ button:disabled { cursor: default; opacity: .35; }
   .detail-panel, .settings-panel { border-radius: 22px 22px 16px 16px; padding: 25px; }
 }
 @media print {
+  .update-notice { display: none !important; }
+  .print-hidden-month, .year-divider { display: none !important; }
+  html[data-theme] { color-scheme: light; }
+  html[data-theme] body, html[data-theme] .app-shell, html[data-theme] .surface { background: white !important; color: #292524 !important; --accent: #a64a35; }
+  html[data-theme] .month-card { border-color: #d6d3d1 !important; }
+  html[data-theme] .month-card span, html[data-theme] .toolbar h1 { color: #292524 !important; }
+  html[data-theme] .month-year { background: transparent !important; color: var(--year-color) !important; }
+  html[data-theme] .day-cell { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  html[data-theme] .day-cell.is-holiday { background: #fff2ef !important; }
+  html[data-theme] .day-cell.is-workday { background: #f1f2f2 !important; }
+  html[data-theme] .day-cell.is-today { border-color: #a64a35 !important; }
   .app-shell { background: white; }
   .page-header { position: static; padding: 0 0 16px; }
   .page-header nav, footer { display: none !important; }

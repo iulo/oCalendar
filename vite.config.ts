@@ -9,7 +9,7 @@ export default defineConfig({
     vue(),
     UnoCSS(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: '哦！日历',
